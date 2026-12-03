@@ -5,7 +5,7 @@
 
 import http from 'node:http';
 import { execFile, execFileSync, spawn } from 'node:child_process';
-import { promises as fs } from 'node:fs';
+import { promises as fs, realpathSync } from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +52,21 @@ try {
   console.error(`git のリポジトリではありません: ${path.resolve(opts.repo)}`);
   process.exit(1);
 }
+
+const ROOT_REAL = realpathSync(ROOT);
+// Markdown のプレビュー用に、リポジトリの中のファイルを返す窓口がある。
+// 返すのは Markdown と、その中から参照される画像だけに限る。
+const MARKDOWN_RE = /\.(md|mdx|markdown)$/i;
+const PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
+const IMAGE_TYPES = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  avif: 'image/avif',
+  svg: 'image/svg+xml',
+};
 
 const PUBLIC_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const STATIC = {
@@ -483,6 +498,20 @@ function setAddedLines(f, ls, noeol) {
   f.hunks = [{ header: `@@ -0,0 +1,${lines.length} @@`, lines }];
 }
 
+// リポジトリからの相対パスを、実際のファイルの場所に直す。
+// 「../」やシンボリックリンクでリポジトリの外に出るパスと、.git の中は null を返して読ませない。
+async function resolveInRepo(rel) {
+  if (!rel || rel.includes('\0') || path.isAbsolute(rel)) return null;
+  if (rel.split(/[\\/]/).includes('.git')) return null;
+  let real;
+  try {
+    real = await fs.realpath(path.resolve(ROOT_REAL, rel));
+  } catch {
+    return null;
+  }
+  return real.startsWith(ROOT_REAL + path.sep) ? real : null;
+}
+
 // ---------------------------------------------------------------- HTTP
 
 // 画面は数秒おきに差分を取りに来る。同じ条件の計算が重なったら 1 回にまとめる。
@@ -554,6 +583,59 @@ const server = http.createServer(async (req, res) => {
           ws: url.searchParams.get('ws') === '1',
         }),
       );
+      return;
+    }
+    if (url.pathname === '/api/file') {
+      // Markdown のプレビューに使う、変更後のファイルの中身。
+      // 「ステージ済み」を見ているときはステージした内容を、それ以外は今のファイルを返す。
+      const rel = url.searchParams.get('path') || '';
+      if (!MARKDOWN_RE.test(rel)) {
+        sendJson(req, res, 400, { error: 'Markdown のファイルだけを表示できます。' });
+        return;
+      }
+      let text = null;
+      if (url.searchParams.get('mode') === 'staged') {
+        text = await git(['show', `:${rel}`]).catch(() => null);
+      } else {
+        const real = await resolveInRepo(rel);
+        const stat = real ? await fs.stat(real).catch(() => null) : null;
+        if (stat && stat.size > PREVIEW_MAX_BYTES) {
+          sendJson(req, res, 413, { error: 'ファイルが大きいため、プレビューを表示できません。' });
+          return;
+        }
+        if (stat) text = await fs.readFile(real, 'utf8');
+      }
+      if (text === null) {
+        sendJson(req, res, 404, { error: 'ファイルが見つかりません。' });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      res.end(text);
+      return;
+    }
+    if (url.pathname === '/api/raw') {
+      // Markdown から相対パスで参照される画像。
+      const rel = url.searchParams.get('path') || '';
+      const type = IMAGE_TYPES[rel.slice(rel.lastIndexOf('.') + 1).toLowerCase()];
+      const real = type ? await resolveInRepo(rel) : null;
+      const body = real ? await fs.readFile(real).catch(() => null) : null;
+      if (!body) {
+        res.writeHead(404);
+        res.end('not found');
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': type,
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        // SVG は中にスクリプトを書ける。この URL を直接開かれても実行されないようにする。
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      });
+      res.end(body);
       return;
     }
     const st = STATIC[url.pathname];
