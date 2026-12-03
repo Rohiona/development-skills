@@ -8,6 +8,8 @@
   --muted: #656d76;
   --accent: #0969da;
   --accent-bg: #ddf4ff;
+  --primary: #1f883d;
+  --primary-hover: #1a7f37;
   --add: #1a7f37;
   --del: #cf222e;
   --add-bg: #e6ffec;
@@ -36,6 +38,8 @@
   --muted: #8b949e;
   --accent: #58a6ff;
   --accent-bg: rgba(56, 139, 253, 0.15);
+  --primary: #238636;
+  --primary-hover: #2ea043;
   --add: #3fb950;
   --del: #f85149;
   --add-bg: rgba(46, 160, 67, 0.15);
@@ -131,6 +135,87 @@ select {
 #status.flash .dot { animation: pulse 0.9s ease-out; }
 @keyframes pulse { from { box-shadow: 0 0 0 0 var(--add); } to { box-shadow: 0 0 0 8px transparent; } }
 
+.btn {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn:hover { background: var(--bg-hover); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
+
+/* ------------------------------------------------ コミットの画面 */
+#commit-dlg {
+  width: min(680px, 92vw);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+}
+#commit-dlg::backdrop { background: rgba(0, 0, 0, 0.4); }
+#commit-form { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; max-height: 86vh; }
+#commit-form h2 { margin: 0; font-size: 16px; }
+.dlg-note { color: var(--muted); }
+.dlg-label { font-weight: 600; }
+.dlg-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#commit-picked { font-weight: 400; color: var(--muted); }
+#commit-msg {
+  width: 100%;
+  min-height: 62px;
+  resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.5 ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
+}
+#commit-files { flex: 1; min-height: 64px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; }
+#commit-files label { display: flex; align-items: center; gap: 8px; padding: 4px 10px; cursor: pointer; }
+#commit-files label:hover { background: var(--bg-hover); }
+#commit-files label.off { cursor: default; color: var(--muted); }
+#commit-files .p { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+#commit-files .p .old { color: var(--muted); text-decoration: line-through; }
+#commit-files .tag {
+  flex: none;
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 7px;
+  white-space: nowrap;
+}
+#commit-files .none { padding: 18px; color: var(--muted); text-align: center; }
+#commit-error {
+  max-height: 30vh;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--del-bg);
+  color: var(--del);
+  white-space: pre-wrap;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 50;
+  max-width: min(520px, 90vw);
+  padding: 10px 14px;
+  border: 1px solid var(--add);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+}
+
 /* ------------------------------------------------ 全体の配置 */
 #layout { flex: 1; display: flex; min-height: 0; }
 #sidebar {
@@ -195,7 +280,7 @@ body.no-sidebar #sidebar { display: none; }
   text-align: center;
 }
 .st-added { color: var(--add); }
-.st-deleted { color: var(--del); }
+.st-deleted, .st-conflict { color: var(--del); }
 .st-modified { color: #9a6700; }
 .st-renamed, .st-copied { color: var(--accent); }
 :root[data-theme='dark'] .st-modified { color: #d29922; }

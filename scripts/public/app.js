@@ -101,7 +101,8 @@
 
   // fresh: 条件を変えた直後の読み込み。先頭に戻して描き直す。
   // そうでないときは定期的な取り直しで、内容が同じ（304）なら何もしない。
-  async function load(fresh) {
+  // manual: 「更新」ボタンで取り直したとき。内容が同じでも、確かめたことが分かるように時刻を出す。
+  async function load(fresh, manual) {
     const my = ++seq;
     const q = queryString();
     const headers = {};
@@ -111,7 +112,7 @@
       const res = await fetch(`/api/diff?${q}`, { headers, cache: 'no-store' });
       if (my !== seq) return;
       if (res.status === 304) {
-        setStatus('ok');
+        setStatus('ok', manual ? 'same' : false);
         return;
       }
       const data = await res.json();
@@ -143,7 +144,8 @@
       return;
     }
     if (updated) {
-      $('#status-text').textContent = `自動更新（${new Date().toLocaleTimeString('ja-JP')} に反映）`;
+      const at = new Date().toLocaleTimeString('ja-JP');
+      $('#status-text').textContent = updated === 'same' ? `自動更新（${at} に確認、変更なし）` : `自動更新（${at} に反映）`;
       el.classList.remove('flash');
       void el.offsetWidth; // アニメーションをやり直すために一度レイアウトを確定させる
       el.classList.add('flash');
@@ -850,6 +852,7 @@
     renderCompare();
     renderSummary();
     renderTree();
+    renderCommitButton();
 
     const keep = new Set();
     const order = [];
@@ -923,6 +926,156 @@
     const r = sec.getBoundingClientRect();
     if (r.top < top) main.scrollTop += r.top - top;
   }
+
+  // ---------------------------------------------------------------- コミット
+
+  // コミットの画面には、まだコミットしていない変更のあるファイルを並べる。
+  // 最初は全部にチェックが入っていて、そのまま押せば全部をコミットする。外したファイルは次の機会に残る。
+  const dlg = $('#commit-dlg');
+  const unpicked = new Set(); // 利用者がチェックを外したパス
+  let committing = false;
+
+  const pendingFiles = () => S.data?.pending || [];
+  // 競合が残っているファイルは、解決したかどうかをこの画面では判断できないので選ばせない。
+  const pickable = (p) => p.status !== 'conflict';
+  const pickedFiles = () => pendingFiles().filter((p) => pickable(p) && !unpicked.has(p.path));
+
+  function renderCommitButton() {
+    const btn = $('#btn-commit');
+    const n = pendingFiles().length;
+    // 起動したままの古いサーバーは、未コミットの一覧を返さない。コミットも受け付けないので、ボタンを出さない。
+    btn.hidden = !Array.isArray(S.data.pending);
+    btn.disabled = n === 0;
+    $('#commit-count').textContent = n ? ` ${n}` : '';
+    btn.title = n
+      ? `まだコミットしていない変更が ${n} ファイルあります。押すと、コミットするファイルを選ぶ画面が開きます。`
+      : 'まだコミットしていない変更はありません';
+    if (dlg.open) renderCommitFiles();
+  }
+
+  function renderCommitFiles() {
+    const list = pendingFiles();
+    const viewed = new Set(S.data.files.filter(isViewed).map((f) => f.path));
+    $('#commit-files').innerHTML = list.length
+      ? list
+          .map((p) => {
+            const ok = pickable(p);
+            const tags = [];
+            if (!ok) tags.push('競合を解決してから');
+            if (p.untracked) tags.push('未追跡');
+            if (viewed.has(p.path)) tags.push('確認済み');
+            return (
+              `<label${ok ? '' : ' class="off"'}>` +
+              `<input type="checkbox" data-path="${esc(p.path)}"${ok && !unpicked.has(p.path) ? ' checked' : ''}${ok ? '' : ' disabled'}>` +
+              `<span class="st st-${p.status}" title="${STATUS_LABEL[p.status] || '競合'}">${STATUS_LETTER[p.status] || 'U'}</span>` +
+              `<span class="p">${p.from ? `<span class="old">${esc(p.from)}</span> → ` : ''}${esc(p.path)}</span>` +
+              tags.map((t) => `<span class="tag">${t}</span>`).join('') +
+              '</label>'
+            );
+          })
+          .join('')
+      : '<div class="none">まだコミットしていない変更はありません。</div>';
+    syncCommitCount();
+  }
+
+  function syncCommitCount() {
+    const n = pickedFiles().length;
+    $('#commit-picked').textContent = `（${n} / ${pendingFiles().length} 件を選択）`;
+    const go = $('#commit-go');
+    go.disabled = committing || n === 0;
+    go.textContent = committing ? 'コミットしています…' : n ? `${n} ファイルをコミットする` : 'コミットする';
+    $('#commit-cancel').disabled = committing;
+  }
+
+  function showCommitError(message) {
+    const el = $('#commit-error');
+    el.hidden = !message;
+    el.textContent = message;
+  }
+
+  let toastTimer = 0;
+  function toast(message) {
+    const el = $('#toast');
+    el.textContent = message;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (el.hidden = true), 8000);
+  }
+
+  $('#btn-commit').addEventListener('click', () => {
+    unpicked.clear();
+    showCommitError('');
+    const d = S.data;
+    const where = d.branch ? `ブランチ ${d.branch}` : 'ブランチなし（detached HEAD）';
+    $('#commit-where').textContent = `${where} にコミットします。チェックを付けたファイルの、今の内容が入ります。push はしません。`;
+    renderCommitFiles();
+    dlg.showModal();
+    $('#commit-msg').focus();
+  });
+  $('#commit-cancel').addEventListener('click', () => dlg.close());
+  // コミットの最中は、Esc で閉じさせない。結果を見られなくなるため。
+  dlg.addEventListener('cancel', (e) => {
+    if (committing) e.preventDefault();
+  });
+  $('#commit-form').addEventListener('click', (e) => {
+    const pick = e.target.dataset?.pick;
+    if (!pick) return;
+    unpicked.clear();
+    if (pick !== 'all') {
+      const viewed = new Set(S.data.files.filter(isViewed).map((f) => f.path));
+      for (const p of pendingFiles()) if (pick === 'none' || !viewed.has(p.path)) unpicked.add(p.path);
+    }
+    renderCommitFiles();
+  });
+  $('#commit-files').addEventListener('change', (e) => {
+    const path = e.target.dataset?.path;
+    if (path == null) return;
+    if (e.target.checked) unpicked.delete(path);
+    else unpicked.add(path);
+    syncCommitCount();
+  });
+  $('#commit-msg').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      $('#commit-form').requestSubmit();
+    }
+  });
+  $('#commit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (committing) return;
+    const message = $('#commit-msg').value.trim();
+    const paths = pickedFiles().map((p) => p.path);
+    if (!message) {
+      showCommitError('コミットメッセージを書いてください。');
+      $('#commit-msg').focus();
+      return;
+    }
+    if (!paths.length) return;
+    committing = true;
+    showCommitError('');
+    syncCommitCount();
+    try {
+      const res = await fetch('/api/commit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message, paths }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.error || 'コミットできませんでした。サーバーが応えていないか、古いままの可能性があります。');
+      committing = false;
+      dlg.close();
+      $('#commit-msg').value = '';
+      toast(`${out.count} ファイルをコミットしました（${out.sha}）。push はまだしていません。`);
+      load(false);
+    } catch (err) {
+      committing = false;
+      // git やコミット時のフックが断った理由を、そのまま見せる。
+      showCommitError(err.message || 'コミットできませんでした。');
+      syncCommitCount();
+    }
+  });
+
+  $('#btn-refresh').addEventListener('click', () => load(false, true));
 
   // ---------------------------------------------------------------- 操作
 
@@ -1052,7 +1205,7 @@
   // j / k で次・前のファイルへ、v でいま先頭にあるファイルの確認済みを切り替える。
   document.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-    if (!S.data || !['j', 'k', 'v'].includes(e.key)) return;
+    if (!S.data || dlg.open || !['j', 'k', 'v'].includes(e.key)) return;
     const visible = S.data.files.filter((f) => !sections.get(f.path)?.hidden);
     const cur = topSection();
     const i = cur ? visible.indexOf(cur.sec._file) : -1;

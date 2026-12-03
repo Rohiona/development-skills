@@ -118,15 +118,25 @@ function parseArgs(argv) {
 
 // シェルを通さずに git を実行する。利用者の git 設定で出力の形が変わらないよう、
 // パスの 8 進エスケープ（日本語のファイル名が読めなくなる）は切っておく。
-function git(argv) {
+// literal: パスを書かれたとおりの文字列として扱う（「*」や「[」を含むファイル名を、パターンと解釈させない）。
+function git(argv, { literal = false } = {}) {
   return new Promise((resolve, reject) => {
     execFile(
       'git',
-      ['-c', 'core.quotePath=false', ...argv],
-      { cwd: ROOT, maxBuffer: 1024 * 1024 * 1024, encoding: 'utf8' },
+      ['-c', 'core.quotePath=false', ...(literal ? ['--literal-pathspecs'] : []), ...argv],
+      {
+        cwd: ROOT,
+        maxBuffer: 1024 * 1024 * 1024,
+        encoding: 'utf8',
+        // 画面は数秒おきに差分を取りに来る。そのたびに git がインデックスを書き換えようとすると、
+        // 利用者が同時に実行した git のコマンドとぶつかる。読むだけの処理では書き換えさせない。
+        env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+      },
       (err, stdout, stderr) => {
-        if (err) reject(new Error((stderr || '').trim() || err.message));
-        else resolve(stdout);
+        if (!err) return resolve(stdout);
+        // コミット時のフックは、失敗の理由を標準出力に書くことがある。どちらも伝える。
+        const said = [stderr, stdout].map((s) => (s || '').trim()).filter(Boolean).join('\n');
+        reject(new Error(said || err.message));
       },
     );
   });
@@ -278,6 +288,8 @@ async function buildDiff(q) {
     mergeBase: mergeBase ? mergeBase.slice(0, 7) : null,
     commits,
     untrackedOmitted,
+    // どの範囲を見ていても、コミットできるのは「まだコミットしていない変更」なので、別に数えて返す。
+    pending: await readPending(),
     totals: {
       files: files.length,
       additions: files.reduce((n, f) => n + f.additions, 0),
@@ -498,6 +510,64 @@ function setAddedLines(f, ls, noeol) {
   f.hunks = [{ header: `@@ -0,0 +1,${lines.length} @@`, lines }];
 }
 
+// ---------------------------------------------------------------- コミット
+
+// まだコミットしていない変更のあるファイル（ステージ済み・未ステージ・未追跡）。
+// 画面のコミットボタンは、この一覧から選ばれたものをコミットする。
+async function readPending() {
+  const out = await git(['status', '--porcelain=v1', '-z', '--untracked-files=all']);
+  const parts = out.split('\0');
+  const list = [];
+  for (let i = 0; i < parts.length; i++) {
+    const entry = parts[i];
+    if (entry.length < 4) continue;
+    const x = entry[0];
+    const y = entry[1];
+    const item = { path: entry.slice(3), status: 'modified' };
+    // 名前の変更とコピーは、次の区切りに元のパスが入っている。
+    if ('RC'.includes(x) || 'RC'.includes(y)) item.from = parts[++i];
+    if (item.path.endsWith('/')) continue; // 入れ子になった別のリポジトリ。差分の画面にも出していない
+    if (x === '?') {
+      item.status = 'added';
+      item.untracked = true;
+    } else if (x === 'U' || y === 'U' || (x === y && 'AD'.includes(x))) item.status = 'conflict';
+    else if (x === 'D' || y === 'D') item.status = 'deleted';
+    else if (x === 'R' || y === 'R') item.status = 'renamed';
+    else if (x === 'C' || y === 'C') item.status = 'copied';
+    else if (x === 'A') item.status = 'added';
+    list.push(item);
+  }
+  return list;
+}
+
+// 利用者に見せて直してもらう種類の失敗。HTTP では 400 で返す。
+class UserError extends Error {}
+
+// 選ばれたファイルの、今の内容をコミットする。選ばれなかったファイルは、ステージ済みでもコミットに入れない。
+async function commitFiles(message, paths) {
+  const pending = await readPending();
+  const byPath = new Map(pending.map((p) => [p.path, p]));
+  // 画面を開いてからコミットするまでの間に、変更が取り消されたファイルは外す。
+  // 一覧にあるパスしか git に渡さないので、リポジトリの外のパスを指定されても何も起きない。
+  const chosen = [...new Set(paths)].filter((p) => byPath.has(p));
+  if (!chosen.length) throw new UserError('コミットできる変更がありません。画面を更新して、もう一度選んでください。');
+  const conflict = chosen.find((p) => byPath.get(p).status === 'conflict');
+  if (conflict) throw new UserError(`競合が残っているファイルは、ここからはコミットできません: ${conflict}`);
+
+  // 名前を変えたファイルは、元の名前が消えたことも一緒にコミットする。
+  const sources = chosen.filter((p) => byPath.get(p).status === 'renamed').map((p) => byPath.get(p).from);
+  const spec = [...chosen, ...sources];
+  await git(['add', '-A', '--', ...chosen], { literal: true });
+  // 元の名前は、たいていもうステージ済みで、git add に渡すと「そんなファイルはない」と断られる。
+  // ステージがまだの場合だけ意味があるので、断られても先へ進む。
+  for (const from of sources) await git(['add', '-A', '--', from], { literal: true }).catch(() => {});
+  // 全部を選んだときは、ふつうのコミットにする。マージの途中でもコミットできるようにするため
+  // （ファイルを指定したコミットは、マージの途中では git が受け付けない）。
+  const all = chosen.length === pending.length;
+  await git(['commit', '-m', message, ...(all ? [] : ['--only', '--', ...spec])], { literal: true });
+  return { sha: (await git(['rev-parse', '--short', 'HEAD'])).trim(), count: chosen.length };
+}
+
 // リポジトリからの相対パスを、実際のファイルの場所に直す。
 // 「../」やシンボリックリンクでリポジトリの外に出るパスと、.git の中は null を返して読ませない。
 async function resolveInRepo(rel) {
@@ -544,6 +614,43 @@ function sendJson(req, res, status, obj) {
   res.end(body);
 }
 
+// この画面が自分で送った要求かどうか。ブラウザは POST に送り元（Origin）を必ず付けるので、
+// それがこのサーバー自身であることを確かめる。別のサイトからの要求は、送り元が違うのでここで落ちる。
+function sentFromThisPage(req) {
+  if (req.headers.origin !== `http://${req.headers.host}`) return false;
+  const site = req.headers['sec-fetch-site'];
+  if (site && site !== 'same-origin') return false;
+  return (req.headers['content-type'] || '').startsWith('application/json');
+}
+
+function readBody(req, limit = 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error('要求が大きすぎます。'));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+// ボタンを続けて押されても、コミットは 1 つずつ行う。
+let committing = null;
+async function commitOnce(message, paths) {
+  if (committing) throw new UserError('前のコミットがまだ終わっていません。少し待ってから、もう一度押してください。');
+  committing = commitFiles(message, paths);
+  try {
+    return await committing;
+  } finally {
+    committing = null;
+  }
+}
+
 let lastRequestAt = Date.now();
 
 const server = http.createServer(async (req, res) => {
@@ -557,12 +664,41 @@ const server = http.createServer(async (req, res) => {
       res.end('forbidden');
       return;
     }
+    const url = new URL(req.url, 'http://localhost');
+
+    if (req.method === 'POST' && url.pathname === '/api/commit') {
+      // リポジトリを書き換える要求は、この画面から送られたものだけを受ける。
+      // ブラウザで開いている別のサイトが、このポートに向けてコミットさせるのを防ぐ。
+      if (!sentFromThisPage(req)) {
+        res.writeHead(403);
+        res.end('forbidden');
+        return;
+      }
+      let body;
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch {
+        body = null;
+      }
+      const message = typeof body?.message === 'string' ? body.message.trim() : '';
+      const paths = Array.isArray(body?.paths) ? body.paths.filter((p) => typeof p === 'string') : [];
+      if (!message) {
+        sendJson(req, res, 400, { error: 'コミットメッセージを書いてください。' });
+        return;
+      }
+      try {
+        sendJson(req, res, 200, await commitOnce(message, paths));
+      } catch (e) {
+        // git やコミット時のフックが断った理由は、そのまま画面に出す。
+        sendJson(req, res, e instanceof UserError ? 400 : 422, { error: e.message });
+      }
+      return;
+    }
     if (req.method !== 'GET') {
       res.writeHead(405);
       res.end('method not allowed');
       return;
     }
-    const url = new URL(req.url, 'http://localhost');
 
     if (url.pathname === '/api/refs') {
       sendJson(req, res, 200, await getRefs());
