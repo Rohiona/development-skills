@@ -14,9 +14,10 @@
     <span id="compare"></span>
   </div>
   <div id="mode" class="seg" role="group" aria-label="比べる範囲">
-    <button data-mode="branch" title="比較元のブランチから分岐した後の変更すべて（未コミットの変更も含む）">ブランチ全体</button>
+    <button data-mode="unpushed" title="まだ push していない変更すべて（push していないコミットと、未コミットの変更）">push 前</button>
     <button data-mode="uncommitted" title="最後のコミットから後の変更（ステージ済みと未追跡のファイルも含む）">未コミット</button>
     <button data-mode="staged" title="git add した変更だけ">ステージ済み</button>
+    <button data-mode="branch" title="選んだブランチから分岐した後の変更すべて（未コミットの変更も含む）">ブランチと比較</button>
   </div>
   <div class="spacer"></div>
   <div id="view" class="seg" role="group" aria-label="表示の形">

@@ -150,6 +150,17 @@ async function currentBranch() {
   }
 }
 
+// 今のブランチの push 先（origin/feature/x のような上流ブランチ）。設定されていないか、
+// リモート側で消えていて参照できないときは null。
+async function upstreamOf() {
+  try {
+    const up = (await git(['rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{upstream}'])).trim();
+    return up && (await resolveCommit(up)) ? up : null;
+  } catch {
+    return null;
+  }
+}
+
 async function getRefs() {
   const out = await git(['for-each-ref', '--format=%(refname:short)', 'refs/heads', 'refs/remotes']);
   const branches = out.split('\n').filter((b) => b && !b.endsWith('/HEAD'));
@@ -173,6 +184,7 @@ async function buildDiff(q) {
   let mergeBase = null;
   let commits = [];
   let mode = q.mode;
+  let hasUpstream = false;
 
   if (mode === 'staged') {
     target = ['--cached'];
@@ -181,8 +193,17 @@ async function buildDiff(q) {
     mode = 'uncommitted';
     target = [head || EMPTY_TREE];
   } else {
-    mode = 'branch';
-    base = q.base && (await resolveCommit(q.base)) ? q.base : await detectDefaultBase();
+    if (mode === 'unpushed') {
+      // push したときにリモートへ届く変更を見せる。比べる相手は、今のブランチの push 先（上流ブランチ）の
+      // 最後に push した状態。一度も push していないブランチには push 先がないので、ブランチ全体が
+      // これから届く変更になる。そのときは既定の比較元から分岐した後のすべてを見せる。
+      const up = await upstreamOf();
+      hasUpstream = up !== null;
+      base = up ?? (await detectDefaultBase());
+    } else {
+      mode = 'branch';
+      base = q.base && (await resolveCommit(q.base)) ? q.base : await detectDefaultBase();
+    }
     const baseSha = await resolveCommit(base);
     // PR と同じく「分岐した時点」と比べる。比較元だけに入った変更は差分に出さない。
     try {
@@ -238,6 +259,7 @@ async function buildDiff(q) {
     head: head ? head.slice(0, 7) : null,
     mode,
     base,
+    hasUpstream,
     mergeBase: mergeBase ? mergeBase.slice(0, 7) : null,
     commits,
     untrackedOmitted,
@@ -526,7 +548,7 @@ const server = http.createServer(async (req, res) => {
         res,
         200,
         await buildDiffOnce({
-          mode: ['branch', 'uncommitted', 'staged'].includes(mode) ? mode : 'branch',
+          mode: ['unpushed', 'branch', 'uncommitted', 'staged'].includes(mode) ? mode : 'unpushed',
           base: url.searchParams.get('base') || '',
           ctx,
           ws: url.searchParams.get('ws') === '1',

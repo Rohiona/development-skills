@@ -28,7 +28,9 @@
 
   const prefs = Object.assign(
     // sidebar は、利用者が出し入れするまでは画面の幅で決める。狭い画面でファイル一覧が差分を押しつぶさないようにするため。
-    { view: 'unified', ctx: '3', ws: false, theme: 'auto', sidebar: window.innerWidth >= 900, mode: 'branch' },
+    // mode の既定は「push 前」。まだ push していない変更（push していないコミットと、未コミットの変更）を見せる。
+    // この画面は push する前の確認に使うので、push したらリモートに届くものを最初に出す。
+    { view: 'unified', ctx: '3', ws: false, theme: 'auto', sidebar: window.innerWidth >= 900, mode: 'unpushed' },
     store.get('ldiff:prefs', {}),
   );
   const savePrefs = () => store.set('ldiff:prefs', prefs);
@@ -183,6 +185,10 @@
         `<select id="base" title="比較元のブランチ">${list
           .map((b) => `<option${b === d.base ? ' selected' : ''}>${esc(b)}</option>`)
           .join('')}</select><span>←</span><span class="ref" title="${esc(head)}">${esc(head)}</span>`;
+    } else if (d.mode === 'unpushed') {
+      // push 先があればその最後に push した状態と、なければ（一度も push していないブランチ）既定の比較元と比べている。
+      const from = d.hasUpstream ? `${d.base}（push 済み）` : `${d.base}（このブランチは未 push）`;
+      el.innerHTML = `<span class="ref" title="${esc(from)}">${esc(from)}</span><span>←</span><span class="ref" title="${esc(head)}">${esc(head)}</span>`;
     } else {
       const to = d.mode === 'staged' ? 'ステージ済みの変更' : '作業中のファイル';
       el.innerHTML = `<span class="ref">最後のコミット${d.head ? ` ${esc(d.head)}` : ''}</span><span>←</span><span class="ref">${to}</span>`;
@@ -198,7 +204,7 @@
     const t = d.totals;
     const done = d.files.filter(isViewed).length;
     let what = '';
-    if (d.mode === 'branch') {
+    if (d.mode === 'branch' || d.mode === 'unpushed') {
       const commits = d.commits.length
         ? `<details><summary>コミット ${d.commits.length} 件</summary><div class="commits">${d.commits
             .map(
@@ -207,7 +213,15 @@
             )
             .join('')}</div></details>`
         : '<span>コミット 0 件</span>';
-      what = `<span class="what">${esc(d.base)} から分岐した後の変更：</span>${commits}<span class="what">と、まだコミットしていない変更</span>`;
+      // 比較元がブランチでなくコミットのときは「分岐」とは言わない。
+      let from;
+      if (d.mode === 'unpushed') {
+        from = d.hasUpstream
+          ? `まだ push していない変更（${d.base} より後）`
+          : `このブランチはまだ push していないので、${d.base} から分岐した後の変更すべて`;
+      } else if (S.refs.branches.includes(d.base)) from = `${d.base} から分岐した後の変更`;
+      else from = `コミット ${d.base} より後の変更`;
+      what = `<span class="what">${esc(from)}：</span>${commits}<span class="what">と、まだコミットしていない変更</span>`;
     } else if (d.mode === 'uncommitted') {
       what = '<span class="what">最後のコミットから後の変更（ステージ済みと未追跡のファイルを含む）</span>';
     } else {
@@ -664,7 +678,7 @@
       if (order.length) filesEl.replaceChildren(...order);
       else {
         filesEl.innerHTML =
-          '<div class="empty-state"><h2>差分はありません</h2><div>上の「ブランチ全体／未コミット／ステージ済み」で、比べる範囲を変えられます。</div></div>';
+          '<div class="empty-state"><h2>差分はありません</h2><div>上の「push 前／未コミット／ステージ済み／ブランチと比較」で、比べる範囲を変えられます。</div></div>';
       }
     }
 
@@ -838,7 +852,7 @@
   async function init() {
     // URL で比べる範囲を指定できる（例: /?mode=uncommitted）。リンクを渡す側が、見てほしい範囲を選べるようにするため。
     const params = new URLSearchParams(location.search);
-    if (['branch', 'uncommitted', 'staged'].includes(params.get('mode'))) prefs.mode = params.get('mode');
+    if (['unpushed', 'branch', 'uncommitted', 'staged'].includes(params.get('mode'))) prefs.mode = params.get('mode');
     applyTheme();
     document.body.classList.toggle('no-sidebar', !prefs.sidebar);
     $('#ctx').value = prefs.ctx;
@@ -852,8 +866,10 @@
       setStatus('err');
       return;
     }
+    // 比較元は URL でも指定できる（例: /?mode=branch&base=abc1234）。ブランチ名のほか、コミットのハッシュも使える。
+    // 「この作業を始める前のコミット」と比べるリンクを渡せるようにするため。
     const saved = store.get(`ldiff:base:${S.refs.root}`, null);
-    S.base = S.refs.branches.includes(saved) ? saved : S.refs.defaultBase;
+    S.base = params.get('base') || (S.refs.branches.includes(saved) ? saved : S.refs.defaultBase);
     S.viewed = store.get(`ldiff:viewed:${S.refs.root}`, {});
     pruneViewed();
     loadHighlighter();
