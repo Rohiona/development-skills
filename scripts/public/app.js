@@ -299,8 +299,9 @@
       '<button class="chev" data-act="toggle" title="開く／畳む" aria-label="開く／畳む">▾</button>' +
       '<span class="st"></span><span class="path"></span>' +
       '<button class="copy" data-act="copy" title="パスをコピー" aria-label="パスをコピー">⧉</button>' +
-      '<a class="src"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4l-4 4 4 4M10.5 4l4 4-4 4"/></svg></a>' +
       '<span class="tags"></span><span class="stat"></span>' +
+      // アイコンだけでは何のボタンか分からないので、エディタの名前を添える。
+      `<a class="src"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4l-4 4 4 4M10.5 4l4 4-4 4"/></svg>${EDITOR_NAME} で開く</a>` +
       '<button class="pv-btn" data-act="preview" hidden></button>' +
       '<label class="viewed-ctl"><input type="checkbox" data-act="viewed"> 確認済み</label>' +
       '</div><div class="file-body"></div>';
@@ -329,8 +330,7 @@
     const line = firstChangedLine(f);
     src.hidden = f.status === 'deleted';
     src.href = editorUrl(f, line);
-    src.title = line ? `${EDITOR_NAME} で開く（最初に変更のある ${line} 行目）` : `${EDITOR_NAME} で開く`;
-    src.setAttribute('aria-label', src.title);
+    src.title = line ? `最初に変更のある ${line} 行目を開く` : 'このファイルを開く';
     const pv = $('.pv-btn', sec);
     const previewing = S.preview.has(f.path);
     pv.hidden = !canPreview(f);
@@ -881,13 +881,15 @@
       S.preview.delete(p);
     }
 
-    const same = filesEl.children.length === order.length && order.every((s, i) => filesEl.children[i] === s);
-    if (!same) {
-      if (order.length) filesEl.replaceChildren(...order);
-      else {
+    if (!order.length) {
+      // 開いた直後から差分が 0 件のときも案内を出す。並びが同じかどうかでは判断できない（どちらも空なので同じになる）。
+      if (!filesEl.querySelector('.empty-state')) {
         filesEl.innerHTML =
           '<div class="empty-state"><h2>差分はありません</h2><div>上の「push 前／未コミット／ステージ済み／ブランチと比較」で、比べる範囲を変えられます。</div></div>';
       }
+    } else {
+      const same = filesEl.children.length === order.length && order.every((s, i) => filesEl.children[i] === s);
+      if (!same) filesEl.replaceChildren(...order);
     }
 
     if (first) main.scrollTop = 0;

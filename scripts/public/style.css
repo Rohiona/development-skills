@@ -275,8 +275,19 @@ body.no-sidebar #sidebar { display: none; }
 .copy { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 0 2px; }
 .copy:hover { color: var(--accent); }
 /* エディタで開くリンク */
-.src { display: inline-flex; align-items: center; color: var(--muted); padding: 0 2px; }
-.src:hover { color: var(--accent); }
+.src {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  padding: 1px 8px;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.src:hover { background: var(--bg-hover); }
 .src[hidden] { display: none; }
 .file-head .stat { margin-left: auto; white-space: nowrap; font: 12px ui-monospace, Menlo, monospace; }
 .blocks { display: inline-flex; gap: 1px; margin-left: 4px; vertical-align: middle; }
