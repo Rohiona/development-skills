@@ -299,6 +299,7 @@
       '<button class="chev" data-act="toggle" title="開く／畳む" aria-label="開く／畳む">▾</button>' +
       '<span class="st"></span><span class="path"></span>' +
       '<button class="copy" data-act="copy" title="パスをコピー" aria-label="パスをコピー">⧉</button>' +
+      '<a class="src"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4l-4 4 4 4M10.5 4l4 4-4 4"/></svg></a>' +
       '<span class="tags"></span><span class="stat"></span>' +
       '<button class="pv-btn" data-act="preview" hidden></button>' +
       '<label class="viewed-ctl"><input type="checkbox" data-act="viewed"> 確認済み</label>' +
@@ -323,6 +324,13 @@
     if (f.binary) tags.push('バイナリ');
     if (f.oldMode && f.newMode) tags.push(`権限 ${f.oldMode} → ${f.newMode}`);
     $('.tags', sec).innerHTML = tags.map((t) => `<span class="tag">${esc(t)}</span>`).join(' ');
+    // エディタで開くリンク。削除されたファイルは手元にないので出さない。
+    const src = $('.src', sec);
+    const line = firstChangedLine(f);
+    src.hidden = f.status === 'deleted';
+    src.href = editorUrl(f, line);
+    src.title = line ? `${EDITOR_NAME} で開く（最初に変更のある ${line} 行目）` : `${EDITOR_NAME} で開く`;
+    src.setAttribute('aria-label', src.title);
     const pv = $('.pv-btn', sec);
     const previewing = S.preview.has(f.path);
     pv.hidden = !canPreview(f);
@@ -376,6 +384,33 @@
       body.innerHTML = prefs.view === 'split' ? splitHtml(f) : unifiedHtml(f);
       if (onScreen.has(sec)) queueHighlight(sec);
     }
+  }
+
+  // ---------------------------------------------------------------- エディタで開く
+
+  // Zed は「zed://file/絶対パス:行番号」の URL を開くと、そのファイルのその行を表示する。
+  // ブラウザがこの URL を Zed に渡すので、サーバーは何もしない。
+  const EDITOR_NAME = 'Zed';
+  const EDITOR_URL = 'zed://file';
+
+  function editorUrl(f, line) {
+    // パスの区切りは残し、空白や「#」などの記号だけをエンコードする。
+    const abs = `${S.refs.root}/${f.path}`.split('/').map(encodeURIComponent).join('/');
+    return `${EDITOR_URL}${abs}${line ? `:${line}` : ''}`;
+  }
+
+  // 変更後のファイルで、最初に変更のある行。見出しのリンクはここを開く。
+  // 行が削除されただけの場所は、削除された行の直後に来る行を指す。
+  function firstChangedLine(f) {
+    for (const hk of f.hunks) {
+      let next = Number((hk.header.match(/\+(\d+)/) || [0, 1])[1]);
+      for (const l of hk.lines) {
+        if (l.t === '+') return l.n;
+        if (l.t === '-') return Math.max(1, next);
+        next = l.n + 1;
+      }
+    }
+    return null;
   }
 
   // ---------------------------------------------------------------- Markdown のプレビュー
@@ -544,13 +579,20 @@
     return `<span class="tx" data-k="${hi}:${li}">${inner}</span>${l.noeol ? '<span class="noeol"></span>' : ''}`;
   }
 
+  // 変更後の側の行番号。押すと、エディタでその行を開く。
+  // 変更前の側の番号は、今のファイルの行とは対応しないので押せるようにしない。
+  function newNumCell(cls, l) {
+    if (l.n == null) return `<td class="num${cls}" data-n=""></td>`;
+    return `<td class="num go${cls}" data-n="${l.n}" title="${EDITOR_NAME} でこの行を開く"></td>`;
+  }
+
   function unifiedHtml(f) {
     let h = '<table class="diff unified"><colgroup><col class="cn"><col class="cn"><col></colgroup><tbody>';
     f.hunks.forEach((hk, hi) => {
       h += `<tr class="hunk"><td class="num" colspan="2"></td><td class="code">${esc(hk.header)}</td></tr>`;
       hk.lines.forEach((l, li) => {
         const cls = l.t === '+' ? 'add' : l.t === '-' ? 'del' : 'ctx';
-        h += `<tr class="${cls}"><td class="num" data-n="${l.o ?? ''}"></td><td class="num" data-n="${l.n ?? ''}"></td><td class="code">${lineHtml(l, hi, li)}</td></tr>`;
+        h += `<tr class="${cls}"><td class="num" data-n="${l.o ?? ''}"></td>${newNumCell('', l)}<td class="code">${lineHtml(l, hi, li)}</td></tr>`;
       });
     });
     return `${h}</tbody></table>`;
@@ -581,7 +623,8 @@
       if (li == null) return '<td class="num empty"></td><td class="code empty"></td>';
       const l = hk.lines[li];
       const cls = l.t === ' ' ? '' : ` ${side}`;
-      return `<td class="num${cls}" data-n="${side === 'del' ? l.o : l.n}"></td><td class="code${cls}">${lineHtml(l, hi, li)}</td>`;
+      const num = side === 'del' ? `<td class="num${cls}" data-n="${l.o}"></td>` : newNumCell(cls, l);
+      return `${num}<td class="code${cls}">${lineHtml(l, hi, li)}</td>`;
     };
     let h = '<table class="diff split"><colgroup><col class="cn"><col><col class="cn"><col></colgroup><tbody>';
     f.hunks.forEach((hk, hi) => {
@@ -882,6 +925,12 @@
   // ---------------------------------------------------------------- 操作
 
   filesEl.addEventListener('click', (e) => {
+    const num = e.target.closest('td.num.go');
+    if (num) {
+      // エディタ用の URL に移動しても、このページは閉じない。ブラウザがエディタを起動するだけ。
+      window.location.href = editorUrl(num.closest('.file')._file, num.dataset.n);
+      return;
+    }
     const t = e.target.closest('[data-act]');
     if (!t) return;
     const sec = t.closest('.file');
