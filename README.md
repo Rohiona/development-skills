@@ -16,8 +16,8 @@ Claude Code の自作スキルと hooks、zsh と Zed の設定を、ほかの�
 | `skills/worktree` | git のワークツリーの置き場所（`~/Projects/.worktrees/<リポジトリ名>/<ブランチ名>`）と、作り方・片付け方 | `~/.claude/skills/`（Codex でも使うなら `~/.agents/skills/` にもリンク） |
 | `hooks/check-worktree-path.py` | `git worktree add` / `move` の作り先が worktree スキルの決まりと違えば、正しいパスを示して止める hook | `~/.claude/hooks/` |
 | `hooks/japanese-reply-reminder.py` | 送信のたびに「日本語で、結論から、短く、主語を書いて返答する」という指示を足す hook | `~/.claude/hooks/` |
-| `shell/*.zsh` | zsh の設定（シェルの基本・git の短縮・プロンプト・peco）。まとまりごとに選んで `~/.zshrc` から読み込む | `~/.zshrc` から `source` |
-| `zed/` | Zed の設定（settings・keymap・tasks、HTML プレビュー、AI 用のコピー） | `~/.config/zed` をフォルダごとリンク |
+| `local-tools/shell/*.zsh` | zsh の設定（シェルの基本・git の短縮・プロンプト・peco）。まとまりごとに選んで `~/.zshrc` から読み込む | `~/.zshrc` から `source` |
+| `local-tools/zed/` | Zed の設定（settings・keymap・tasks、HTML プレビュー、AI 用のコピー） | `~/.config/zed` をフォルダごとリンク |
 
 ## 導入手順
 
@@ -45,8 +45,8 @@ clone したら、Claude Code に「development-skills の SETUP.md の手順で
 | Node.js（`node`） | local-diff | local-diff スキルが動かない |
 | Codex CLI（`codex`） | codex | codex スキルが動かない |
 | Graphviz（`dot`）、Noto Sans CJK JP（なくてもよい） | graphviz-diagram-drawer | 図を SVG にできない。フォントだけないときは、ほかの日本語フォントで描かれ、配置が少しずれることがある |
-| Homebrew、`peco`、coreutils（`tac`） | `shell/peco.zsh` | peco での選択が動かない |
-| Zed、Node.js、Google Chrome | `zed/`（HTML プレビューに Node.js と Chrome が要る） | HTML プレビューが動かない |
+| Homebrew、`peco`、coreutils（`tac`） | `local-tools/shell/peco.zsh` | peco での選択が動かない |
+| Zed、Node.js、Google Chrome | `local-tools/zed/`（HTML プレビューに Node.js と Chrome が要る） | HTML プレビューが動かない |
 
 ## Memory について
 

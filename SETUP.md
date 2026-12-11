@@ -38,12 +38,12 @@
 | `check-worktree-path.py` | hook | `git worktree add` / `move` の作り先が決まりと違えば、正しいパスを示して止める | `python3` | スキルの `worktree` と対 |
 | 返答の書き方 | CLAUDE.md の節 | 返答を短くする決まりの本体。結論を先に書く、聞かれていない補足を書かない、専門用語を言い換える、など | なし | hook の `japanese-reply-reminder.py` とスキルの `tsutaeru` |
 | 差分の URL | CLAUDE.md の節 | ファイルを変えたときに、local-diff で差分の URL を出させる | なし | スキルの `local-diff` がないと使えない |
-| statusLine | Claude Code の設定 | Claude Code の画面の下に、`ユーザー名@マシン名: フォルダ (ブランチ)` をプロンプトと同じ色で出す | `jq`、`git` | `shell/prompt.zsh` と見た目をそろえてある |
-| `zed/` | Zed の設定 | Zed の設定一式。見た目と配色、パネルの配置、git の表示、ショートカットキー、HTML を Chrome で開いて保存のたびに再読み込みするプレビュー、AI に渡すファイルの場所と選んだコードのコピー | Zed、`node`、Google Chrome、`python3`（HTML プレビューと AI 用のコピー） | なし |
-| `shell/basic.zsh` | zsh の設定 | `ll`・`reloadzsh` と、コマンドの履歴の設定（10 万件残し、ほかのタブと共有する） | なし | `peco.zsh` の履歴の選択は、この履歴の設定を使う |
-| `shell/git.zsh` | zsh の設定 | git の短縮（`gs`・`gp`・`gpf`・`glo`・`gclean`・`cb` など）。`cb`・`branchcreate`・`fd`・`gld` は develop ブランチがあるリポジトリが前提で、`branchcreate` は途中で `git reset --hard` する | なし | `peco.zsh` の `b` も git の操作 |
-| `shell/prompt.zsh` | zsh の設定 | プロンプトに `ユーザー名@マシン名: フォルダ (ブランチ)` を色付きで出し、git の補完を効かせる | `~/.zsh` の 3 つのファイル（下の「zsh の設定」で置く） | なし |
-| `shell/peco.zsh` | zsh の設定 | `Ctrl+R` で履歴、`Ctrl+E` で最近のフォルダ、`b` でブランチ、`d` で docker のコンテナを、一覧から選ぶ | Homebrew、`peco`、`tac`（coreutils） | `basic.zsh` の履歴の設定 |
+| statusLine | Claude Code の設定 | Claude Code の画面の下に、`ユーザー名@マシン名: フォルダ (ブランチ)` をプロンプトと同じ色で出す | `jq`、`git` | `local-tools/shell/prompt.zsh` と見た目をそろえてある |
+| `local-tools/zed/` | Zed の設定 | Zed の設定一式。見た目と配色、パネルの配置、git の表示、ショートカットキー、HTML を Chrome で開いて保存のたびに再読み込みするプレビュー、AI に渡すファイルの場所と選んだコードのコピー | Zed、`node`、Google Chrome、`python3`（HTML プレビューと AI 用のコピー） | なし |
+| `local-tools/shell/basic.zsh` | zsh の設定 | `ll`・`reloadzsh` と、コマンドの履歴の設定（10 万件残し、ほかのタブと共有する） | なし | `peco.zsh` の履歴の選択は、この履歴の設定を使う |
+| `local-tools/shell/git.zsh` | zsh の設定 | git の短縮（`gs`・`gp`・`gpf`・`glo`・`gclean`・`cb` など）。`cb`・`branchcreate`・`fd`・`gld` は develop ブランチがあるリポジトリが前提で、`branchcreate` は途中で `git reset --hard` する | なし | `peco.zsh` の `b` も git の操作 |
+| `local-tools/shell/prompt.zsh` | zsh の設定 | プロンプトに `ユーザー名@マシン名: フォルダ (ブランチ)` を色付きで出し、git の補完を効かせる | `~/.zsh` の 3 つのファイル（下の「zsh の設定」で置く） | なし |
+| `local-tools/shell/peco.zsh` | zsh の設定 | `Ctrl+R` で履歴、`Ctrl+E` で最近のフォルダ、`b` でブランチ、`d` で docker のコンテナを、一覧から選ぶ | Homebrew、`peco`、`tac`（coreutils） | `basic.zsh` の履歴の設定 |
 
 ## 入れ方
 
@@ -137,11 +137,11 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 
 ### Zed の設定
 
-`~/.config/zed` を、フォルダごと `<repo>/zed` へのシンボリックリンクにする。ファイルごとにリンクしないのは、Zed が設定を保存するときにファイルを置き換え、リンクが外れるおそれがあるため。
+`~/.config/zed` を、フォルダごと `<repo>/local-tools/zed` へのシンボリックリンクにする。ファイルごとにリンクしないのは、Zed が設定を保存するときにファイルを置き換え、リンクが外れるおそれがあるため。
 
-1. `~/.config/zed` がすでにあれば、中身をユーザーに見せ、リポジトリの設定と置き換えてよいかを聞く。よければ、`prompts/`（Zed のプロンプトのライブラリ）と `themes/` だけを `<repo>/zed/` の下へ移し、残りはゴミ箱に移す。この 2 つは `<repo>/zed/.gitignore` で git の管理から外してある。
-2. `ln -s <repo>/zed ~/.config/zed` でリンクする。
-3. HTML プレビューを使うために、`<repo>/zed/html-preview` で `npm install` を実行する。
+1. `~/.config/zed` がすでにあれば、中身をユーザーに見せ、リポジトリの設定と置き換えてよいかを聞く。よければ、`prompts/`（Zed のプロンプトのライブラリ）と `themes/` だけを `<repo>/local-tools/zed/` の下へ移し、残りはゴミ箱に移す。この 2 つは `<repo>/local-tools/zed/.gitignore` で git の管理から外してある。
+2. `ln -s <repo>/local-tools/zed ~/.config/zed` でリンクする。
+3. HTML プレビューを使うために、`<repo>/local-tools/zed/html-preview` で `npm install` を実行する。
 4. アイコンのテーマ（Material Icon Theme）は、Zed の拡張機能の画面から入れるよう、ユーザーに伝える。配色のテーマ（JetBrains Themes）は、Zed が自動で入れる。
 
 ### zsh の設定
@@ -150,10 +150,10 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 
 ```zsh
 # development-skills の zsh の設定
-source <repo>/shell/basic.zsh
-source <repo>/shell/git.zsh
-source <repo>/shell/prompt.zsh
-source <repo>/shell/peco.zsh
+source <repo>/local-tools/shell/basic.zsh
+source <repo>/local-tools/shell/git.zsh
+source <repo>/local-tools/shell/prompt.zsh
+source <repo>/local-tools/shell/peco.zsh
 ```
 
 `~/.zshrc` に、同じ名前の alias や関数、同じキー（`Ctrl+R`・`Ctrl+E`）の割り当てがすでにあれば、ユーザーに見せて、どちらを残すかを聞く。後から読んだほうが効く。
