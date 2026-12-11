@@ -19,48 +19,26 @@ Claude Code の自作スキルと hooks を、ほかの環境へ持ち運ぶた�
 ## 導入手順
 
 ```bash
-git clone git@github-personal:Rohiona/development-skills.git && cd development-skills
-./install.sh          # ~/.claude へリンクを張る（同じ名前のものがあれば飛ばす。置き換えるときは --force）
+git clone git@github-personal:Rohiona/development-skills.git ~/Projects/development-skills
 ```
 
-`install.sh` は、フォルダ丸ごとではなく、スキルや hook を 1 つずつ `~/.claude` の下へリンクする。
+clone したら、Claude Code に「development-skills の SETUP.md の手順で導入して」と頼む。[SETUP.md](SETUP.md) は Claude Code が読んで実行するための手順書で、次のことを環境に合わせて行う。
 
-- 導入先に元からあるスキルや hooks と共存できる。
-- このリポジトリを `git pull` すれば、リンク先も新しくなる。
-- 導入先でスキルを直すと、このリポジトリの `git diff` に出るので、そのままコミットできる。
-- アンインストールは、`install.sh` の最後に表示される `find` のコマンドで、このリポジトリを指すリンクだけを外す。
+- スキルと hook を、1 つずつ `~/.claude` の下へリンクする。
+- `~/.claude/settings.json` に hook を配線する。
+- `~/.claude/CLAUDE.md` に、返答の書き方と差分の URL の節を足す。
+- 前提のツールがそろっているかを確かめる。
 
-### hooks の配線
-
-`install.sh` は `~/.claude/settings.json` を書き換えない。使う hook を、次のように `hooks` に足す。
-
-```json
-"UserPromptSubmit": [
-  {
-    "hooks": [
-      { "type": "command", "command": "python3 ~/.claude/hooks/japanese-reply-reminder.py" }
-    ]
-  }
-],
-"PreToolUse": [
-  {
-    "matcher": "Bash",
-    "hooks": [
-      { "type": "command", "command": "python3 ~/.claude/hooks/check-worktree-path.py" }
-    ]
-  }
-]
-```
-
-japanese-reply-reminder は、会話が長くなって前半が英語で要約されても返答が英語にならないよう、いちばん新しい位置に指示を置く。返答の書き方の決まりそのものは `~/.claude/CLAUDE.md` に書き、この hook はそれを毎回念押しするだけにする。
+決まったスクリプトではなく手順書にしているのは、環境ごとにパスや入っているツールが違い、既存の設定と合わせる判断が要るため。
 
 ## 前提ツール
 
-| ツール | 使うスキル | 無い場合 |
+| ツール | 使うもの | ないとき |
 |---|---|---|
+| Python 3（`python3`） | 2 つの hook、worktree の `status.py` | hook が動かない |
+| `uv` | memory（chromadb を uv 経由で動かす） | memory スキルが動かない |
+| Node.js（`node`） | local-diff | local-diff スキルが動かない |
 | Codex CLI（`codex`） | codex | codex スキルが動かない |
-| `uv` + Python 3 | memory（chromadb を uv 経由で動かす）、japanese-reply-reminder | memory スキルと hook が動かない |
-| Node.js | local-diff | local-diff が動かない |
 
 ## Memory について
 
