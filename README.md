@@ -7,6 +7,7 @@ Claude Code の自作スキルと hooks を、ほかの環境へ持ち運ぶた�
 | フォルダ | 中身 | 展開先 |
 |---|---|---|
 | `skills/codex` | Codex CLI にコード生成・編集・レビューを任せるスキル | `~/.claude/skills/` |
+| `skills/graphviz-diagram-drawer` | 設計書に載せる図を、Graphviz の DOT で決まった体裁に描き、SVG にして HTML に埋め込む | `~/.claude/skills/` |
 | `skills/local-diff` | push 前の変更を、プルリクエストの差分画面のような見た目でブラウザに出すスキル | `~/.claude/skills/` |
 | `skills/memory` | セッションをまたぐ記録と、意味の近さでの検索（SQLite + ChromaDB） | `~/.claude/skills/` |
 | `skills/pr-adr-comments` | PR の差分に、変更の理由を説明する ADR インラインコメントを作る・付ける | `~/.claude/skills/`（Codex でも使うなら `~/.codex/skills/` にもリンク） |
@@ -39,6 +40,7 @@ clone したら、Claude Code に「development-skills の SETUP.md の手順で
 | `uv` | memory（chromadb を uv 経由で動かす） | memory スキルが動かない |
 | Node.js（`node`） | local-diff | local-diff スキルが動かない |
 | Codex CLI（`codex`） | codex | codex スキルが動かない |
+| Graphviz（`dot`）、Noto Sans CJK JP（なくてもよい） | graphviz-diagram-drawer | 図を SVG にできない。フォントだけないときは、ほかの日本語フォントで描かれ、配置が少しずれることがある |
 
 ## Memory について
 

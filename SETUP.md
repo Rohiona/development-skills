@@ -85,6 +85,7 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 | `uv` | memory（chromadb を uv 経由で動かす） | memory スキルが動かない |
 | Node.js（`node`） | local-diff | local-diff スキルが動かない |
 | Codex CLI（`codex`） | codex | codex スキルが動かない |
+| Graphviz（`dot`）、Noto Sans CJK JP（なくてもよい） | graphviz-diagram-drawer | 図を SVG にできない。フォントだけないときは、ほかの日本語フォントで描かれ、配置が少しずれることがある |
 
 ## 5. 動くことを確かめる
 
