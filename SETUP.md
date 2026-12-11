@@ -1,6 +1,6 @@
 # 導入手順（Claude Code が読んで実行する）
 
-この手順は、Claude Code などの LLM が読んで、その環境に合わせて実行するためのもの。人は、このリポジトリを clone してから「development-skills の SETUP.md の手順で導入して」と頼む。
+この手順は、Claude Code などの LLM が読んで、その環境に合わせて実行するためのもの。人は、このリポジトリを clone してから「portable-dev-environment の SETUP.md の手順で導入して」と頼む。
 
 スキル・hook・CLAUDE.md の節・zsh の設定・Zed の設定は、全部をまとめて入れない。1 つずつ説明し、入れるかどうかをユーザーに決めてもらいながら入れる。環境や仕事によって要るものが違い、使わないスキルが入っていると、関係のない依頼でそのスキルが動いてしまうため。
 
@@ -10,7 +10,7 @@
 - `~/.claude/settings.json`・`~/.claude/CLAUDE.md`・`~/.zshrc` は、ファイル全体を書き換えず、必要な箇所だけを足す。足す前に、足す内容をユーザーに見せる。
 - 環境によって、パス・使っているエージェント・入っているツールが違う。この手順が合わないところは、ユーザーに聞いて合わせる。
 
-以下、このリポジトリの場所を `<repo>` と書く（おすすめは `~/Projects/development-skills`）。
+以下、このリポジトリの場所を `<repo>` と書く（おすすめは `~/Projects/portable-dev-environment`）。
 
 ## 進め方
 
@@ -149,7 +149,7 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 入れると決めたファイルを、`~/.zshrc` から読み込む。`~/.zshrc` の最後に、次の順で、入れるものの行だけを足す。順番は変えない（`peco.zsh` は、`basic.zsh` の履歴の設定と、`prompt.zsh` の補完の初期化の後に読む必要がある）。
 
 ```zsh
-# development-skills の zsh の設定
+# portable-dev-environment の zsh の設定
 source <repo>/local-tools/shell/basic.zsh
 source <repo>/local-tools/shell/git.zsh
 source <repo>/local-tools/shell/prompt.zsh

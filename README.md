@@ -1,6 +1,6 @@
-# development-skills
+# portable-dev-environment
 
-Claude Code の自作スキルと hooks、zsh と Zed の設定を、ほかの環境へ持ち運ぶためのリポジトリ。`~/.claude` の下にリンクを張って使う。
+Claude Code の自作スキルと hooks、zsh と Zed の設定など、自分の開発環境を、ほかの Mac へ持ち運ぶためのリポジトリ。`~/.claude` の下にリンクを張って使う。
 
 ## 構成
 
@@ -22,10 +22,10 @@ Claude Code の自作スキルと hooks、zsh と Zed の設定を、ほかの�
 ## 導入手順
 
 ```bash
-git clone git@github-personal:Rohiona/development-skills.git ~/Projects/development-skills
+git clone git@github-personal:Rohiona/portable-dev-environment.git ~/Projects/portable-dev-environment
 ```
 
-clone したら、Claude Code に「development-skills の SETUP.md の手順で導入して」と頼む。[SETUP.md](SETUP.md) は Claude Code が読んで実行するための手順書。スキル・hook・CLAUDE.md の節・zsh と Zed の設定を 1 つずつ説明し、入れるかどうかをユーザーが決めながら、次のことを行う。
+clone したら、Claude Code に「portable-dev-environment の SETUP.md の手順で導入して」と頼む。[SETUP.md](SETUP.md) は Claude Code が読んで実行するための手順書。スキル・hook・CLAUDE.md の節・zsh と Zed の設定を 1 つずつ説明し、入れるかどうかをユーザーが決めながら、次のことを行う。
 
 - 入れると決めたスキルと hook を、`~/.claude` の下へリンクする。
 - `~/.claude/settings.json` に hook を配線し、statusLine（画面の下の表示）を足す。
