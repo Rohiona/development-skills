@@ -2,7 +2,7 @@
 
 この手順は、Claude Code などの LLM が読んで、その環境に合わせて実行するためのもの。人は、このリポジトリを clone してから「development-skills の SETUP.md の手順で導入して」と頼む。
 
-スキル・hook・CLAUDE.md の節・zsh の設定は、全部をまとめて入れない。1 つずつ説明し、入れるかどうかをユーザーに決めてもらいながら入れる。環境や仕事によって要るものが違い、使わないスキルが入っていると、関係のない依頼でそのスキルが動いてしまうため。
+スキル・hook・CLAUDE.md の節・zsh の設定・Zed の設定は、全部をまとめて入れない。1 つずつ説明し、入れるかどうかをユーザーに決めてもらいながら入れる。環境や仕事によって要るものが違い、使わないスキルが入っていると、関係のない依頼でそのスキルが動いてしまうため。
 
 ## 守ること
 
@@ -39,6 +39,7 @@
 | 返答の書き方 | CLAUDE.md の節 | 返答を短くする決まりの本体。結論を先に書く、聞かれていない補足を書かない、専門用語を言い換える、など | なし | hook の `japanese-reply-reminder.py` とスキルの `tsutaeru` |
 | 差分の URL | CLAUDE.md の節 | ファイルを変えたときに、local-diff で差分の URL を出させる | なし | スキルの `local-diff` がないと使えない |
 | statusLine | Claude Code の設定 | Claude Code の画面の下に、`ユーザー名@マシン名: フォルダ (ブランチ)` をプロンプトと同じ色で出す | `jq`、`git` | `shell/prompt.zsh` と見た目をそろえてある |
+| `zed/` | Zed の設定 | Zed の設定一式。見た目と配色、パネルの配置、git の表示、ショートカットキー、HTML を Chrome で開いて保存のたびに再読み込みするプレビュー、AI に渡すファイルの場所と選んだコードのコピー | Zed、`node`、Google Chrome、`python3`（HTML プレビューと AI 用のコピー） | なし |
 | `shell/basic.zsh` | zsh の設定 | `ll`・`reloadzsh` と、コマンドの履歴の設定（10 万件残し、ほかのタブと共有する） | なし | `peco.zsh` の履歴の選択は、この履歴の設定を使う |
 | `shell/git.zsh` | zsh の設定 | git の短縮（`gs`・`gp`・`gpf`・`glo`・`gclean`・`cb` など）。`cb`・`branchcreate`・`fd`・`gld` は develop ブランチがあるリポジトリが前提で、`branchcreate` は途中で `git reset --hard` する | なし | `peco.zsh` の `b` も git の操作 |
 | `shell/prompt.zsh` | zsh の設定 | プロンプトに `ユーザー名@マシン名: フォルダ (ブランチ)` を色付きで出し、git の補完を効かせる | `~/.zsh` の 3 つのファイル（下の「zsh の設定」で置く） | なし |
@@ -134,6 +135,15 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 }
 ```
 
+### Zed の設定
+
+`~/.config/zed` を、フォルダごと `<repo>/zed` へのシンボリックリンクにする。ファイルごとにリンクしないのは、Zed が設定を保存するときにファイルを置き換え、リンクが外れるおそれがあるため。
+
+1. `~/.config/zed` がすでにあれば、中身をユーザーに見せ、リポジトリの設定と置き換えてよいかを聞く。よければ、`prompts/`（Zed のプロンプトのライブラリ）と `themes/` だけを `<repo>/zed/` の下へ移し、残りはゴミ箱に移す。この 2 つは `<repo>/zed/.gitignore` で git の管理から外してある。
+2. `ln -s <repo>/zed ~/.config/zed` でリンクする。
+3. HTML プレビューを使うために、`<repo>/zed/html-preview` で `npm install` を実行する。
+4. アイコンのテーマ（Material Icon Theme）は、Zed の拡張機能の画面から入れるよう、ユーザーに伝える。配色のテーマ（JetBrains Themes）は、Zed が自動で入れる。
+
 ### zsh の設定
 
 入れると決めたファイルを、`~/.zshrc` から読み込む。`~/.zshrc` の最後に、次の順で、入れるものの行だけを足す。順番は変えない（`peco.zsh` は、`basic.zsh` の履歴の設定と、`prompt.zsh` の補完の初期化の後に読む必要がある）。
@@ -184,6 +194,7 @@ mv ~/.zsh/git-completion.zsh ~/.zsh/_git
 
 - 作ったリンクが、すべて `<repo>` の中を指していること（`ls -l`）。
 - settings.json を変えたら、JSON として読めること（`python3 -m json.tool ~/.claude/settings.json`）。
+- Zed の設定を入れたら、Zed を開き直して、設定のエラーが出ないこと。HTML ファイルで `Cmd+Option+V` を押すと Chrome で開くこと。
 - zsh の設定を入れたら、`zsh -i -c exit` がエラーを出さずに終わること。新しいターミナルを開くと効くことも伝える。
 - hook を入れたら、動くこと。
   - `echo '{}' | python3 ~/.claude/hooks/japanese-reply-reminder.py` が、`additionalContext` を含む JSON を出す。
