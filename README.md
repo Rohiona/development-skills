@@ -10,6 +10,7 @@ Claude Code の自作スキルと hooks を、ほかの環境へ持ち運ぶた�
 | `skills/local-diff` | push 前の変更を、プルリクエストの差分画面のような見た目でブラウザに出すスキル | `~/.claude/skills/` |
 | `skills/memory` | セッションをまたぐ記録と、意味の近さでの検索（SQLite + ChromaDB） | `~/.claude/skills/` |
 | `hooks/memory-recall-detect.py` | 「思い出して」などの発言を見つけて、memory スキルを使うよう促す hook | `~/.claude/hooks/` |
+| `hooks/japanese-reply-reminder.py` | 送信のたびに「日本語で、結論から、短く、主語を書いて返答する」という指示を足す hook | `~/.claude/hooks/` |
 
 ## 導入手順
 
@@ -27,20 +28,27 @@ git clone git@github-personal:Rohiona/development-skills.git && cd development-s
 
 ### hooks の配線
 
-`install.sh` は `~/.claude/settings.json` を書き換えない。memory-recall-detect を使うときは、次を `hooks` に足す。
+`install.sh` は `~/.claude/settings.json` を書き換えない。使う hook を、次のように `hooks` に足す。
 
 ```json
 "UserPromptSubmit": [
-  { "hooks": [ { "type": "command", "command": "python3 ~/.claude/hooks/memory-recall-detect.py" } ] }
+  {
+    "hooks": [
+      { "type": "command", "command": "python3 ~/.claude/hooks/memory-recall-detect.py" },
+      { "type": "command", "command": "python3 ~/.claude/hooks/japanese-reply-reminder.py" }
+    ]
+  }
 ]
 ```
+
+japanese-reply-reminder は、会話が長くなって前半が英語で要約されても返答が英語にならないよう、いちばん新しい位置に指示を置く。返答の書き方の決まりそのものは `~/.claude/CLAUDE.md` に書き、この hook はそれを毎回念押しするだけにする。
 
 ## 前提ツール
 
 | ツール | 使うスキル | 無い場合 |
 |---|---|---|
 | Codex CLI（`codex`） | codex | codex スキルが動かない |
-| `uv` + Python 3 | memory（chromadb を uv 経由で動かす）、memory-recall-detect | memory スキルが動かない |
+| `uv` + Python 3 | memory（chromadb を uv 経由で動かす）、memory-recall-detect、japanese-reply-reminder | memory スキルと hooks が動かない |
 | Node.js | local-diff | local-diff が動かない |
 
 ## Memory について
