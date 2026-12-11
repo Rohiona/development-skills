@@ -9,6 +9,7 @@ Claude Code の自作スキルと hooks を、ほかの環境へ持ち運ぶた�
 | `skills/codex` | Codex CLI にコード生成・編集・レビューを任せるスキル | `~/.claude/skills/` |
 | `skills/local-diff` | push 前の変更を、プルリクエストの差分画面のような見た目でブラウザに出すスキル | `~/.claude/skills/` |
 | `skills/memory` | セッションをまたぐ記録と、意味の近さでの検索（SQLite + ChromaDB） | `~/.claude/skills/` |
+| `skills/readme-scope` | README に何を書き、何を書かないかを決める | `~/.claude/skills/` |
 | `hooks/japanese-reply-reminder.py` | 送信のたびに「日本語で、結論から、短く、主語を書いて返答する」という指示を足す hook | `~/.claude/hooks/` |
 
 ## 導入手順
