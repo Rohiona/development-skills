@@ -23,9 +23,9 @@ Claude Code の自作スキルと hooks を、ほかの環境へ持ち運ぶた�
 git clone git@github-personal:Rohiona/development-skills.git ~/Projects/development-skills
 ```
 
-clone したら、Claude Code に「development-skills の SETUP.md の手順で導入して」と頼む。[SETUP.md](SETUP.md) は Claude Code が読んで実行するための手順書で、次のことを環境に合わせて行う。
+clone したら、Claude Code に「development-skills の SETUP.md の手順で導入して」と頼む。[SETUP.md](SETUP.md) は Claude Code が読んで実行するための手順書。スキル・hook・CLAUDE.md の節を 1 つずつ説明し、入れるかどうかをユーザーが決めながら、次のことを行う。
 
-- スキルと hook を、1 つずつ `~/.claude` の下へリンクする。
+- 入れると決めたスキルと hook を、`~/.claude` の下へリンクする。
 - `~/.claude/settings.json` に hook を配線する。
 - `~/.claude/CLAUDE.md` に、返答の書き方と差分の URL の節を足す。
 - 前提のツールがそろっているかを確かめる。
