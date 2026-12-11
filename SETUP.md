@@ -2,12 +2,12 @@
 
 この手順は、Claude Code などの LLM が読んで、その環境に合わせて実行するためのもの。人は、このリポジトリを clone してから「development-skills の SETUP.md の手順で導入して」と頼む。
 
-スキル・hook・CLAUDE.md の節は、全部をまとめて入れない。1 つずつ説明し、入れるかどうかをユーザーに決めてもらいながら入れる。環境や仕事によって要るものが違い、使わないスキルが入っていると、関係のない依頼でそのスキルが動いてしまうため。
+スキル・hook・CLAUDE.md の節・zsh の設定は、全部をまとめて入れない。1 つずつ説明し、入れるかどうかをユーザーに決めてもらいながら入れる。環境や仕事によって要るものが違い、使わないスキルが入っていると、関係のない依頼でそのスキルが動いてしまうため。
 
 ## 守ること
 
 - 導入先に元からあるスキル・hook・設定を、確かめずに消したり上書きしたりしない。同じ名前のものがあれば中身を比べ、違いをユーザーに見せて、置き換えるかを聞く。置き換えるときは、元のものをゴミ箱に移す。
-- `~/.claude/settings.json` と `~/.claude/CLAUDE.md` は、ファイル全体を書き換えず、必要な箇所だけを足す。足す前に、足す内容をユーザーに見せる。
+- `~/.claude/settings.json`・`~/.claude/CLAUDE.md`・`~/.zshrc` は、ファイル全体を書き換えず、必要な箇所だけを足す。足す前に、足す内容をユーザーに見せる。
 - 環境によって、パス・使っているエージェント・入っているツールが違う。この手順が合わないところは、ユーザーに聞いて合わせる。
 
 以下、このリポジトリの場所を `<repo>` と書く（おすすめは `~/Projects/development-skills`）。
@@ -38,6 +38,10 @@
 | `check-worktree-path.py` | hook | `git worktree add` / `move` の作り先が決まりと違えば、正しいパスを示して止める | `python3` | スキルの `worktree` と対 |
 | 返答の書き方 | CLAUDE.md の節 | 返答を短くする決まりの本体。結論を先に書く、聞かれていない補足を書かない、専門用語を言い換える、など | なし | hook の `japanese-reply-reminder.py` とスキルの `tsutaeru` |
 | 差分の URL | CLAUDE.md の節 | ファイルを変えたときに、local-diff で差分の URL を出させる | なし | スキルの `local-diff` がないと使えない |
+| `shell/basic.zsh` | zsh の設定 | `ll`・`reloadzsh` と、コマンドの履歴の設定（10 万件残し、ほかのタブと共有する） | なし | `peco.zsh` の履歴の選択は、この履歴の設定を使う |
+| `shell/git.zsh` | zsh の設定 | git の短縮（`gs`・`gp`・`gpf`・`glo`・`gclean`・`cb` など）。`cb`・`branchcreate`・`fd`・`gld` は develop ブランチがあるリポジトリが前提で、`branchcreate` は途中で `git reset --hard` する | なし | `peco.zsh` の `b` も git の操作 |
+| `shell/prompt.zsh` | zsh の設定 | プロンプトに `ユーザー名@マシン名: フォルダ (ブランチ)` を色付きで出し、git の補完を効かせる | `~/.zsh` の 3 つのファイル（下の「zsh の設定」で置く） | なし |
+| `shell/peco.zsh` | zsh の設定 | `Ctrl+R` で履歴、`Ctrl+E` で最近のフォルダ、`b` でブランチ、`d` で docker のコンテナを、一覧から選ぶ | Homebrew、`peco`、`tac`（coreutils） | `basic.zsh` の履歴の設定 |
 
 ## 入れ方
 
@@ -118,12 +122,57 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 ファイルを変更していない返答と、git リポジトリの外だけを変更した返答では行わない。
 ````
 
+### zsh の設定
+
+入れると決めたファイルを、`~/.zshrc` から読み込む。`~/.zshrc` の最後に、次の順で、入れるものの行だけを足す。順番は変えない（`peco.zsh` は、`basic.zsh` の履歴の設定と、`prompt.zsh` の補完の初期化の後に読む必要がある）。
+
+```zsh
+# development-skills の zsh の設定
+source <repo>/shell/basic.zsh
+source <repo>/shell/git.zsh
+source <repo>/shell/prompt.zsh
+source <repo>/shell/peco.zsh
+```
+
+`~/.zshrc` に、同じ名前の alias や関数、同じキー（`Ctrl+R`・`Ctrl+E`）の割り当てがすでにあれば、ユーザーに見せて、どちらを残すかを聞く。後から読んだほうが効く。
+
+**`prompt.zsh` を入れるとき**は、git が配っている 3 つのファイルを `~/.zsh` に置く。入っている git と同じ版のものを使い、取れなければ master のものを使う。
+
+```bash
+mkdir -p ~/.zsh
+v="v$(git --version | awk '{print $3}')"
+for f in git-prompt.sh git-completion.bash git-completion.zsh; do
+  curl -fsSL "https://raw.githubusercontent.com/git/git/$v/contrib/completion/$f" -o ~/.zsh/$f \
+    || curl -fsSL "https://raw.githubusercontent.com/git/git/master/contrib/completion/$f" -o ~/.zsh/$f
+done
+mv ~/.zsh/git-completion.zsh ~/.zsh/_git
+```
+
+**`peco.zsh` を入れるとき**は、peco と coreutils を Homebrew で入れる。
+
+1. Homebrew があるかを確かめる（`command -v brew`）。
+2. なければ、ユーザーに、自分のターミナルで次のコマンドを実行してもらう。パスワードを聞かれるので、エージェントは実行しない。
+
+   ```bash
+   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+   ```
+
+   終わると、画面の最後に「Next steps」として、`brew` を PATH に入れるコマンドが出る。Apple シリコンの Mac なら、次の 1 行を `~/.zprofile` に足すものになる。表示された内容に従う。
+
+   ```zsh
+   eval "$(/opt/homebrew/bin/brew shellenv)"
+   ```
+
+   この方法が今も正しいかは、[Homebrew の公式サイト](https://brew.sh/) で確かめる。
+3. `brew install peco coreutils` を実行する。
+
 ## 確かめる
 
 入れたものについてだけ、次を確かめる。
 
 - 作ったリンクが、すべて `<repo>` の中を指していること（`ls -l`）。
 - settings.json を変えたら、JSON として読めること（`python3 -m json.tool ~/.claude/settings.json`）。
+- zsh の設定を入れたら、`zsh -i -c exit` がエラーを出さずに終わること。新しいターミナルを開くと効くことも伝える。
 - hook を入れたら、動くこと。
   - `echo '{}' | python3 ~/.claude/hooks/japanese-reply-reminder.py` が、`additionalContext` を含む JSON を出す。
   - check-worktree-path は、決まりと違うパスの `git worktree add` を渡すと `deny` を返す。
@@ -132,5 +181,5 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 
 ## 更新するとき・外すとき
 
-- **更新**：`<repo>` で `git pull` する。新しく増えたスキルや hook があれば、それだけを「進め方」と同じように 1 つずつ説明して、入れるかを聞く。
+- **更新**：`<repo>` で `git pull` する。zsh の設定は、新しいターミナルを開くか `reloadzsh` で効く。新しく増えたスキル・hook・zsh の設定があれば、それだけを「進め方」と同じように 1 つずつ説明して、入れるかを聞く。
 - **外す**：外したいものを聞き、そのリンクだけを外す。このリポジトリを指すリンクの一覧は、`find ~/.claude ~/.agents ~/.codex -maxdepth 3 -type l -lname "<repo>/*"` で出せる。hook を外すときは settings.json の配線も、節を外すときは CLAUDE.md の該当の節も外すかを聞く。
