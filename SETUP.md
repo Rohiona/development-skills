@@ -38,6 +38,7 @@
 | `check-worktree-path.py` | hook | `git worktree add` / `move` の作り先が決まりと違えば、正しいパスを示して止める | `python3` | スキルの `worktree` と対 |
 | 返答の書き方 | CLAUDE.md の節 | 返答を短くする決まりの本体。結論を先に書く、聞かれていない補足を書かない、専門用語を言い換える、など | なし | hook の `japanese-reply-reminder.py` とスキルの `tsutaeru` |
 | 差分の URL | CLAUDE.md の節 | ファイルを変えたときに、local-diff で差分の URL を出させる | なし | スキルの `local-diff` がないと使えない |
+| statusLine | Claude Code の設定 | Claude Code の画面の下に、`ユーザー名@マシン名: フォルダ (ブランチ)` をプロンプトと同じ色で出す | `jq`、`git` | `shell/prompt.zsh` と見た目をそろえてある |
 | `shell/basic.zsh` | zsh の設定 | `ll`・`reloadzsh` と、コマンドの履歴の設定（10 万件残し、ほかのタブと共有する） | なし | `peco.zsh` の履歴の選択は、この履歴の設定を使う |
 | `shell/git.zsh` | zsh の設定 | git の短縮（`gs`・`gp`・`gpf`・`glo`・`gclean`・`cb` など）。`cb`・`branchcreate`・`fd`・`gld` は develop ブランチがあるリポジトリが前提で、`branchcreate` は途中で `git reset --hard` する | なし | `peco.zsh` の `b` も git の操作 |
 | `shell/prompt.zsh` | zsh の設定 | プロンプトに `ユーザー名@マシン名: フォルダ (ブランチ)` を色付きで出し、git の補完を効かせる | `~/.zsh` の 3 つのファイル（下の「zsh の設定」で置く） | なし |
@@ -121,6 +122,17 @@ git リポジトリのファイルを追加・変更・削除した返答では�
 
 ファイルを変更していない返答と、git リポジトリの外だけを変更した返答では行わない。
 ````
+
+### statusLine
+
+`~/.claude/settings.json` に、次の `statusLine` を足す。すでに `statusLine` があれば、中身をユーザーに見せて、置き換えるかを聞く。`jq` がなければ、`brew install jq` で入れる。
+
+```json
+"statusLine": {
+  "type": "command",
+  "command": "input=$(cat); cwd=$(echo \"$input\" | jq -r '.workspace.current_dir // .cwd'); case \"$cwd\" in \"$HOME\"*) dir=\"~${cwd#$HOME}\" ;; *) dir=\"$cwd\" ;; esac; branch=$(git -C \"$cwd\" --no-optional-locks symbolic-ref --short HEAD 2>/dev/null || git -C \"$cwd\" --no-optional-locks rev-parse --short HEAD 2>/dev/null); printf '\\033[32m%s@%s\\033[0m: \\033[36m%s\\033[0m' \"$(whoami)\" \"$(hostname -s)\" \"$dir\"; [ -n \"$branch\" ] && printf ' \\033[31m(%s)\\033[0m' \"$branch\"; true"
+}
+```
 
 ### zsh の設定
 

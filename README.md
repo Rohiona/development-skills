@@ -27,7 +27,7 @@ git clone git@github-personal:Rohiona/development-skills.git ~/Projects/developm
 clone したら、Claude Code に「development-skills の SETUP.md の手順で導入して」と頼む。[SETUP.md](SETUP.md) は Claude Code が読んで実行するための手順書。スキル・hook・CLAUDE.md の節・zsh の設定を 1 つずつ説明し、入れるかどうかをユーザーが決めながら、次のことを行う。
 
 - 入れると決めたスキルと hook を、`~/.claude` の下へリンクする。
-- `~/.claude/settings.json` に hook を配線する。
+- `~/.claude/settings.json` に hook を配線し、statusLine（画面の下の表示）を足す。
 - `~/.claude/CLAUDE.md` に、返答の書き方と差分の URL の節を足す。
 - `~/.zshrc` から、選んだ zsh の設定を読み込む。peco などの前提のツールは、Homebrew から入れる。
 - 前提のツールがそろっているかを確かめる。
